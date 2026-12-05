@@ -31,7 +31,7 @@ function Install-Url2mp3 {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 # TLS 1.2
 
     $Repo = 'lecaotanloc289/url2mp3'
-    $Vi = switch -Wildcard ($env:URL2MP3_LANG) {
+    $UseVi = switch -Wildcard ($env:URL2MP3_LANG) {
         'vi*' { $true }
         'en*' { $false }
         default { (Get-UICulture).TwoLetterISOLanguageName -eq 'vi' -or (Get-Culture).TwoLetterISOLanguageName -eq 'vi' }
@@ -39,9 +39,9 @@ function Install-Url2mp3 {
     # A saved copy run by Windows PowerShell 5.1 is read as ANSI, which garbles Vietnamese (one
     # character here becomes two): then English. Vietnamese text sits in double quotes only, where
     # the curly quotes that garbling can produce don't end the string.
-    if ("đ".Length -ne 1) { $Vi = $false }
+    if ("đ".Length -ne 1) { $UseVi = $false }
 
-    function T([string]$vi, [string]$en) { if ($Vi) { $vi } else { $en } }
+    function T([string]$vi, [string]$en) { if ($UseVi) { $vi } else { $en } }
     function Info([string]$vi, [string]$en) { Write-Host '==> ' -ForegroundColor Blue -NoNewline; Write-Host (T $vi $en) }
     function Ok([string]$vi, [string]$en) { Write-Host ' v  ' -ForegroundColor Green -NoNewline; Write-Host (T $vi $en) }
     function Warn([string]$vi, [string]$en) { Write-Host ' !  ' -ForegroundColor Yellow -NoNewline; Write-Host (T $vi $en) }
@@ -102,14 +102,15 @@ URL2MP3_LANG=vi|en.
         }
     }
 
-    # One of url2mp3's own release files. Releases before 0.3.1 don't list every file in
-    # SHA256SUMS: then only HTTPS vouches for it.
+    # One of url2mp3's own release files, checked against the SHA-256 GitHub recorded when it was
+    # uploaded (the release API's "digest"), else the release's SHA256SUMS, which can lag behind
+    # a file uploaded again. Neither there: HTTPS alone vouches for it.
+    $digests = @{}
     function Assert-Own([string]$File, [string]$Name) {
-        $want = $null
-        if (Test-Path -LiteralPath "$Tmp\SHA256SUMS") { $want = Find-Hash "$Tmp\SHA256SUMS" $Name }
+        $want = $digests[$Name]
+        if (-not $want -and (Test-Path -LiteralPath "$Tmp\SHA256SUMS")) { $want = Find-Hash "$Tmp\SHA256SUMS" $Name }
         if (-not $want) {
-            Warn "SHA256SUMS của bản này không có $Name, chỉ dựa vào HTTPS" `
-                "this release's SHA256SUMS doesn't list ${Name}: trusting HTTPS alone"
+            Warn "Không có checksum cho $Name, chỉ dựa vào HTTPS" "No checksum for ${Name}: trusting HTTPS alone"
         } elseif (-not (Test-Hash $File $want)) {
             Fail "${Name}: checksum không khớp, đã dừng" "${Name}: checksum mismatch, stopping"
         }
@@ -180,9 +181,18 @@ URL2MP3_LANG=vi|en.
 
         # --- Release ---------------------------------------------------------------------------
 
+        $api = "https://api.github.com/repos/$Repo/releases"
+        $rel = $null
         if (-not $Version) {
-            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -UseBasicParsing
+            $rel = Invoke-RestMethod -Uri "$api/latest" -UseBasicParsing
             $Version = $rel.tag_name
+        } else {
+            try { $rel = Invoke-RestMethod -Uri "$api/tags/v$($Version.TrimStart('v'))" -UseBasicParsing } catch { }
+        }
+        if ($rel) {
+            foreach ($a in $rel.assets) {
+                if ($a.digest -like 'sha256:*') { $digests[$a.name] = $a.digest.Substring(7).ToLower() }
+            }
         }
         $Version = $Version.TrimStart('v')
         $tag = "v$Version"

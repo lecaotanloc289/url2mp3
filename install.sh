@@ -123,17 +123,32 @@ verify_strict() { # FILE NAME SUMS
 	die "$2: checksum không khớp, đã dừng" "$2: checksum mismatch, stopping"
 }
 
-# One of url2mp3's own release files. Releases before 0.3.1 don't list every file in SHA256SUMS:
-# then only HTTPS vouches for it.
+# One of url2mp3's own release files, checked against the SHA-256 GitHub recorded when it was
+# uploaded (the release API's "digest"), else the release's SHA256SUMS, which can lag behind a
+# file uploaded again. Neither reachable (API rate limit, old release): HTTPS alone vouches for it.
 verify_own() { # FILE NAME
-	st=0
-	verify "$1" "$2" "$TMP/SHA256SUMS" || st=$?
-	case $st in
-	0) ;;
-	2) warn "SHA256SUMS của bản này không có $2, chỉ dựa vào HTTPS" \
-		"this release's SHA256SUMS doesn't list $2: trusting HTTPS alone" ;;
-	*) die "$2: checksum không khớp, đã dừng" "$2: checksum mismatch, stopping" ;;
-	esac
+	for sums in "$TMP/DIGESTS" "$TMP/SHA256SUMS"; do
+		st=0
+		verify "$1" "$2" "$sums" || st=$?
+		case $st in
+		0) return 0 ;;
+		1) die "$2: checksum không khớp, đã dừng" "$2: checksum mismatch, stopping" ;;
+		esac
+	done
+	warn "Không có checksum cho $2, chỉ dựa vào HTTPS" "No checksum for $2: trusting HTTPS alone"
+}
+
+# The release API's asset digests, as a sums file. The JSON is split at commas rather than parsed:
+# asset names hold none, and "digest" appears only in assets.
+release_digests() {
+	api="https://api.github.com/repos/$REPO/releases/tags/$TAG"
+	if has curl; then
+		curl -fsSL --proto '=https' "$api" 2>/dev/null
+	else
+		wget -qO- "$api" 2>/dev/null
+	fi | tr ',' '\n' | awk -F '"' '
+		/^[[:space:]]*"name":/ { n = $4 }
+		/^[[:space:]]*"digest": *"sha256:/ { sub(/^sha256:/, "", $4); print tolower($4) "  " n }'
 }
 
 unzip_to() { # ZIP DIR
@@ -571,6 +586,7 @@ main() {
 	VERSION=${TAG#v}
 	BASE="https://github.com/$REPO/releases/download/$TAG"
 	info "url2mp3 $VERSION ($OS $ARCH)" "url2mp3 $VERSION ($OS $ARCH)"
+	release_digests >"$TMP/DIGESTS" || :
 	fetch "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" 2>/dev/null || : >"$TMP/SHA256SUMS"
 
 	case $WHAT in app | all) install_app_mac ;; esac
