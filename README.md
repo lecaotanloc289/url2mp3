@@ -7,9 +7,34 @@ Facebook…) as MP3, M4A or Opus, with cover art and tags. No ads, no queue, sev
 once and several connections per track. It comes as an app for macOS, Windows and Android, and
 as a terminal command.
 
+## Install with one command
+
+macOS, Linux (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lecaotanloc289/url2mp3/master/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/lecaotanloc289/url2mp3/master/install.ps1 | iex
+```
+
+It asks what to install: the app, the `url2mp3` terminal command, or both (Linux has no app, so
+there it installs the command). The command comes with what it needs: yt-dlp (replaced if it's
+too old for YouTube), deno and ffmpeg, from Homebrew on macOS, from the package manager or a
+static build on Linux, downloaded next to it on Windows. Every file is checked against its
+publisher's SHA-256 list.
+
+To choose up front, add `--app`, `--cli` or `--all`: `… | sh -s -- --cli`. On Windows, run
+`$env:URL2MP3_INSTALL='cli'` before the `irm` line. `sh install.sh --help` and
+`.\install.ps1 -Help` list the other options (version, folder, no dependencies). Running it again
+updates everything it installed.
+
 ## Download
 
-From the [latest release](https://github.com/lecaotanloc289/url2mp3/releases/latest):
+Or by hand, from the [latest release](https://github.com/lecaotanloc289/url2mp3/releases/latest):
 
 | System | File |
 |---|---|
@@ -90,7 +115,10 @@ The command's own messages are in Vietnamese.
 
 ### Install
 
-Requires [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with [deno](https://deno.com) to solve
+The quickest way is the [one-command installer](#install-with-one-command) with `--cli`, which
+also sets up yt-dlp, deno and ffmpeg. By hand:
+
+It requires [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with [deno](https://deno.com) to solve
 YouTube's signature challenge) and [ffmpeg](https://ffmpeg.org) on your `PATH`.
 
 macOS:

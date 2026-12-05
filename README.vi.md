@@ -6,9 +6,34 @@ Tải nhạc từ YouTube, TikTok (và ~1800 trang yt-dlp hỗ trợ: SoundCloud
 dưới dạng MP3 / M4A / Opus, kèm ảnh bìa và tên bài. Không quảng cáo, không hàng đợi, tải nhiều
 bài và nhiều kết nối cùng lúc. Có app cho macOS, Windows, Android và lệnh chạy trong terminal.
 
+## Cài bằng một lệnh
+
+macOS, Linux (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lecaotanloc289/url2mp3/master/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/lecaotanloc289/url2mp3/master/install.ps1 | iex
+```
+
+Lệnh sẽ hỏi cài gì: app, lệnh terminal `url2mp3`, hay cả hai (Linux chưa có app nên chỉ cài
+lệnh). Lệnh terminal được cài kèm những gì nó cần: yt-dlp (thay bản mới nếu bản đang có quá cũ
+cho YouTube), deno và ffmpeg; trên macOS lấy từ Homebrew, trên Linux từ trình quản lý gói hoặc
+bản dựng tĩnh, trên Windows tải về cùng thư mục. Mọi file đều được đối chiếu với danh sách
+SHA-256 của nơi phát hành.
+
+Muốn chọn trước thì thêm `--app`, `--cli` hoặc `--all`: `… | sh -s -- --cli`. Trên Windows, chạy
+`$env:URL2MP3_INSTALL='cli'` trước dòng `irm`. `sh install.sh --help` và `.\install.ps1 -Help`
+liệt kê các tuỳ chọn khác (phiên bản, thư mục, bỏ qua phụ thuộc). Chạy lại lệnh là cập nhật mọi
+thứ nó đã cài.
+
 ## Tải về
 
-Ở [bản phát hành mới nhất](https://github.com/lecaotanloc289/url2mp3/releases/latest):
+Hoặc tải tay ở [bản phát hành mới nhất](https://github.com/lecaotanloc289/url2mp3/releases/latest):
 
 | Máy | File |
 |---|---|
@@ -85,7 +110,10 @@ giao diện trong trình duyệt với backend giả.
 
 ## Lệnh terminal
 
-### Cài đặt (macOS)
+### Cài đặt
+
+Nhanh nhất là [lệnh cài một dòng](#cài-bằng-một-lệnh) với `--cli`, lệnh này cài luôn yt-dlp,
+deno và ffmpeg. Cài tay trên macOS:
 
 ```bash
 brew install rust yt-dlp ffmpeg        # yt-dlp tự kéo theo deno để giải chữ ký YouTube
