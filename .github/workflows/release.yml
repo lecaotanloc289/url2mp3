@@ -133,3 +133,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${{ github.ref_name }}" "$ASSET" --clobber
+
+  # SHA256SUMS of every file in the release, which the install scripts check downloads against.
+  # The APKs are built and attached by hand (release-local.sh): run this again afterwards, or
+  # regenerate it there.
+  checksums:
+    needs: cli
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "${{ github.ref_name }}"
+          rm -f SHA256SUMS
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "${{ github.ref_name }}" SHA256SUMS --clobber
