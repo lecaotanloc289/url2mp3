@@ -1,0 +1,65 @@
+name: install
+
+# Runs the one-command installers on clean machines whenever they change, against the latest
+# release.
+on:
+  push:
+    paths: [install.sh, install.ps1, .github/workflows/install.yml]
+  pull_request:
+    paths: [install.sh, install.ps1, .github/workflows/install.yml]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck -s sh install.sh
+      - name: install.ps1 parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error $_.ToString() }; exit 1 }
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            what: --cli
+          - os: macos-latest
+            what: --all
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh install.sh ${{ matrix.what }} </dev/null
+      - name: The CLI and its tools run
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          url2mp3 --version
+          yt-dlp --version
+          deno --version
+          ffmpeg -version | head -n 1
+      - if: runner.os == 'macOS'
+        run: test -x /Applications/url2mp3.app/Contents/MacOS/url2mp3
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Windows PowerShell 5.1, as most people have it; a saved file there is read as ANSI.
+      - shell: powershell
+        run: .\install.ps1 -All
+      - name: The app, the CLI and its tools are there
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:LOCALAPPDATA 'url2mp3-cli'
+          & "$bin\url2mp3.exe" --version
+          & "$bin\yt-dlp.exe" --version
+          if (Test-Path "$bin\deno.exe") { & "$bin\deno.exe" --version } else { deno --version }
+          if (Test-Path "$bin\ffmpeg.exe") { & "$bin\ffmpeg.exe" -version | Select-Object -First 1 } else { ffmpeg -version | Select-Object -First 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\url2mp3\url2mp3.exe")) { throw 'app not installed' }
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($user -split ';') -notcontains $bin) { throw "not on the user PATH: $user" }
